@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Zarathustra's Fire — 3,500 Years of the Sacred Flame</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #080300;
+      color: #F5DEB3;
+      font-family: 'EB Garamond', serif;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    .heading { font-family: 'Cinzel', serif; }
+
+    /* Ambient glow radiating from center */
+    .fire-bg {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: radial-gradient(ellipse at 50% 25%, rgba(200, 80, 0, 0.10) 0%, transparent 65%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ---- FIRE CANVAS ---- */
+    #fireCanvas { display: block; margin: 0 auto; }
+
+    .fire-static {
+      display: none;
+      width: 120px;
+      height: 160px;
+      background: radial-gradient(ellipse at bottom, #FF8C00 0%, #FF4500 40%, transparent 100%);
+      margin: 0 auto;
+      border-radius: 50% 50% 30% 30%;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #fireCanvas { display: none !important; }
+      .fire-static { display: block !important; }
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    /* ---- ANIMATIONS ---- */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes flickerText {
+      0%, 100% { opacity: 1; }
+      45%       { opacity: 0.75; }
+    }
+    @keyframes pulseGlow {
+      0%, 100% { text-shadow: 0 0 8px rgba(255,180,0,0.5); }
+      50%       { text-shadow: 0 0 22px rgba(255,200,0,0.9); }
+    }
+
+    .fade-up { animation: fadeUp 0.7s ease forwards; }
+    .flicker-text { animation: flickerText 3s ease-in-out infinite; }
+    .pulse-glow  { animation: pulseGlow 2.5s ease-in-out infinite; }
+
+    /* ---- SPENTA CARDS ---- */
+    .spenta-card {
+      cursor: pointer;
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+      border: 1px solid rgba(255,140,0,0.2);
+    }
+    .spenta-card:hover, .spenta-card:focus-visible {
+      transform: translateY(-5px);
+      outline: none;
+    }
+
+    /* ---- RANGE SLIDER ---- */
+    input[type=range] {
+      -webkit-appearance: none; appearance: none;
+      width: 100%; height: 6px;
+      background: linear-gradient(to right, #FF8C00 0%, #3a2500 100%);
+      border-radius: 3px;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 24px; height: 24px;
+      background: radial-gradient(circle at 40% 35%, #FFE066, #FF8C00);
+      border-radius: 50%;
+      box-shadow: 0 0 14px 2px rgba(255,200,0,0.85);
+      cursor: pointer;
+    }
+    input[type=range]::-moz-range-thumb {
+      width: 24px; height: 24px;
+      background: radial-gradient(circle at 40% 35%, #FFE066, #FF8C00);
+      border-radius: 50%;
+      border: none;
+      box-shadow: 0 0 14px 2px rgba(255,200,0,0.85);
+      cursor: pointer;
+    }
+
+    /* ---- SCROLLBAR ---- */
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: #080300; }
+    ::-webkit-scrollbar-thumb { background: #3a2000; border-radius: 3px; }
+
+    /* ---- TEMPLE CARDS ---- */
+    .temple-card {
+      border-left: 3px solid #FF8C00;
+      background: rgba(255,140,0,0.04);
+      transition: background 0.2s;
+    }
+    .temple-card:hover { background: rgba(255,140,0,0.08); }
+
+    /* ---- FLASH OVERLAY ---- */
+    #flashEl {
+      position: fixed; inset: 0;
+      background: rgba(255, 230, 120, 0.45);
+      pointer-events: none;
+      z-index: 200;
+      opacity: 0;
+    }
+
+    /* ---- VERSE PANEL ---- */
+    #versePanel {
+      transition: opacity 0.55s ease, transform 0.55s ease;
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    #versePanel.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* ---- SPENTA DETAIL ---- */
+    #spentaDetail {
+      transition: opacity 0.3s ease, transform 0.3s ease;
+      opacity: 0; transform: translateY(8px);
+    }
+    #spentaDetail.visible {
+      opacity: 1; transform: translateY(0);
+    }
+
+    /* High-contrast helper */
+    .text-contrast { color: #F5DEB3; }
+
+    /* Divider */
+    .fire-divider {
+      height: 1px;
+      background: linear-gradient(to right, transparent, rgba(255,140,0,0.3), transparent);
+      margin: 0 auto;
+      max-width: 600px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="fire-bg" aria-hidden="true"></div>
+<div id="flashEl" aria-hidden="true"></div>
+
+<!-- ===== AUDIO TOGGLE ===== -->
+<button
+  id="audioBtn"
+  onclick="toggleAudio()"
+  ontouchend="event.preventDefault(); event.stopPropagation(); toggleAudio();"
+  class="fixed top-4 right-4 z-50 bg-amber-950 bg-opacity-90 text-amber-400 px-3 py-2 rounded-full text-sm border border-amber-800 hover:border-amber-600 transition-colors"
+  aria-label="Toggle fire ambience sound">
+  🔇 Sound
+</button>
+
+<!-- ===== HEADER ===== -->
+<header class="relative z-10 text-center pt-14 pb-2 px-4">
+  <div class="text-amber-600 text-xs tracking-[0.3em] uppercase mb-3 flicker-text">
+    Ahurā Mazdā · The Wise Lord · اهورامزدا
+  </div>
+  <h1 class="heading text-4xl md:text-5xl font-bold text-amber-400 mb-2 pulse-glow">
+    Zarathustra's Fire
+  </h1>
+  <p class="text-amber-300 text-lg md:text-xl mb-3">3,500 Years of the Sacred Flame</p>
+  <p class="text-amber-600 text-sm max-w-md mx-auto leading-relaxed">
+    The world's oldest living religion — the faith that gave humanity angels, heaven, hell,
+    and the cosmic struggle between truth and the lie.
+    Before Moses. Before Jesus. Before Muhammad. Before the Buddha.
+  </p>
+</header>
+
+<!-- ===== FIRE SECTION ===== -->
+<section class="relative z-10 flex flex-col items-center py-8 px-4" aria-label="Sacred fire">
+
+  <!-- Canvas -->
+  <div class="relative">
+    <canvas id="fireCanvas" width="320" height="280"
+      role="img" aria-label="Animated sacred fire — the visible form of Asha, divine truth"></canvas>
+    <div class="fire-static" aria-hidden="true"></div>
+
+    <!-- Pedestal -->
+    <div class="w-28 h-3 rounded-full mx-auto"
+         style="background: linear-gradient(to bottom, #5a3000, #2a1500); margin-top:-4px; box-shadow: 0 0 30px rgba(255,120,0,0.35);"></div>
+    <div class="w-20 h-5 rounded-b-lg mx-auto"
+         style="background: #1a0e00;"></div>
+  </div>
+
+  <!-- CTA -->
+  <button
+    id="tapBtn"
+    onclick="revealVerse()"
+    ontouchend="event.preventDefault(); event.stopPropagation(); revealVerse();"
+    class="mt-5 text-amber-500 text-sm border border-amber-700 rounded-full px-5 py-2 hover:bg-amber-900 hover:bg-opacity-30 transition-colors focus:outline-none focus:ring-1 focus:ring-amber-500"
+    aria-label="Tap to receive a verse from the Gathas of Zarathustra">
+    ✦ Tap the flame to receive a teaching ✦
+  </button>
+
+  <!-- Verse panel -->
+  <div id="versePanel" class="mt-6 max-w-lg w-full px-2" aria-live="polite">
+    <div class="bg-amber-950 bg-opacity-50 rounded-2xl p-6 border border-amber-800">
+      <div id="verseRef" class="text-amber-500 text-xs tracking-widest uppercase mb-3"></div>
+      <blockquote id="verseText" class="text-amber-100 text-lg italic leading-relaxed"></blockquote>
+      <div id="verseContext" class="text-amber-600 text-sm mt-3 leading-relaxed"></div>
+    </div>
+  </div>
+
+</section>
+
+<div class="fire-divider my-2"></div>
+
+<!-- ===== AMESHA SPENTAS ===== -->
+<section class="relative z-10 px-4 py-10 max-w-4xl mx-auto" aria-labelledby="spentaTitle">
+  <h2 id="spentaTitle" class="heading text-2xl text-amber-400 text-center mb-1">The Amesha Spentas</h2>
+  <p class="text-amber-600 text-sm text-center mb-6">
+    The Seven Holy Immortals — Ahura Mazda and his six divine emanations that uphold creation
+  </p>
+
+  <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3" id="spentaGrid" role="list">
+    <!-- rendered by JS -->
+  </div>
+
+  <!-- Detail panel -->
+  <div id="spentaDetail"
+       class="mt-5 bg-amber-950 bg-opacity-50 rounded-2xl p-6 border"
+       style="display:none; border-color: rgba(255,140,0,0.4);"
+       aria-live="polite">
+    <div class="flex items-start justify-between mb-3">
+      <div class="flex items-center gap-2">
+        <div id="sdDot" class="w-3 h-3 rounded-full flex-shrink-0"></div>
+        <span id="sdName" class="heading text-xl"></span>
+      </div>
+      <button
+        onclick="closeSpenta()"
+        ontouchend="event.preventDefault(); closeSpenta();"
+        class="text-amber-700 hover:text-amber-400 ml-2 text-lg leading-none"
+        aria-label="Close detail panel">✕</button>
+    </div>
+    <div id="sdTranslit" class="text-amber-500 text-sm italic mb-0.5"></div>
+    <div id="sdMeaning" class="text-amber-300 font-semibold text-base mb-3"></div>
+    <p id="sdRole" class="text-amber-100 leading-relaxed text-base mb-2"></p>
+    <p id="sdElement" class="text-amber-600 text-sm"></p>
+  </div>
+</section>
+
+<div class="fire-divider my-2"></div>
+
+<!-- ===== TIMELINE ===== -->
+<section class="relative z-10 px-4 py-10 max-w-4xl mx-auto" aria-labelledby="timelineTitle">
+  <h2 id="timelineTitle" class="heading text-2xl text-amber-400 text-center mb-1">The Long Arc of the Flame</h2>
+  <p class="text-amber-600 text-sm text-center mb-6">
+    Drag or tap through 3,500 years — from the prophet's vision to the fires still burning today
+  </p>
+
+  <div class="bg-amber-950 bg-opacity-40 rounded-2xl p-6 border border-amber-900">
+    <div class="flex justify-between text-amber-700 text-xs mb-3 px-1">
+      <span>c. 1500 BCE</span>
+      <span>→ 2026 CE</span>
+    </div>
+
+    <input
+      type="range" id="timelineSlider"
+      min="0" max="7" value="0" step="1"
+      aria-label="Slide through Zoroastrian history"
+      oninput="updateTimeline(this.value)">
+
+    <div class="mt-6 text-center" id="timelineDisplay" aria-live="polite">
+      <div id="tlYear" class="heading text-2xl md:text-3xl text-amber-400 mb-2"></div>
+      <div id="tlEvent" class="text-amber-200 text-lg font-semibold mb-2 leading-snug"></div>
+      <div id="tlDetail" class="text-amber-500 text-sm leading-relaxed max-w-lg mx-auto"></div>
+    </div>
+  </div>
+
+  <!-- Era progress dots -->
+  <div class="flex justify-between px-2 mt-3" aria-hidden="true">
+    <div id="dotsRow" class="flex justify-between w-full">
+      <!-- 8 dots rendered by JS -->
+    </div>
+  </div>
+</section>
+
+<div class="fire-divider my-2"></div>
+
+<!-- ===== SACRED FIRE TEMPLES ===== -->
+<section class="relative z-10 px-4 py-10 max-w-4xl mx-auto" aria-labelledby="templesTitle">
+  <h2 id="templesTitle" class="heading text-2xl text-amber-400 text-center mb-1">The Eternal Fires</h2>
+  <p class="text-amber-600 text-sm text-center mb-6">
+    Sacred fires still burning — some for over a millennium without interruption
+  </p>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="templeGrid">
+    <!-- rendered by JS -->
+  </div>
+
+  <div class="mt-5 bg-amber-950 bg-opacity-30 rounded-xl p-5 border border-amber-900">
+    <div class="text-amber-500 text-xs tracking-widest uppercase mb-3">The Three Grades of Sacred Fire</div>
+    <div class="space-y-2 text-sm text-amber-300">
+      <p><span class="text-amber-400 font-semibold">Atash Bahram</span> ("Fire of Victory") — the highest grade. Assembled from 16 different fire sources including a lightning-struck tree. Consecration requires 32 priests praying in ritual purity for more than a year.</p>
+      <p><span class="text-amber-400 font-semibold">Atash Adaran</span> ("Fire of Fires") — assembled from fires of the four social classes. The middle grade, found in most fire temples.</p>
+      <p><span class="text-amber-400 font-semibold">Atash Dadgah</span> — the most common grade, kept in homes and smaller temples. Any Zoroastrian household fire is a form of this.</p>
+    </div>
+  </div>
+</section>
+
+<div class="fire-divider my-2"></div>
+
+<!-- ===== CLOSING ===== -->
+<section class="relative z-10 text-center px-4 py-12 max-w-xl mx-auto">
+  <div class="text-5xl mb-5 flicker-text" aria-hidden="true">🔥</div>
+  <blockquote class="text-amber-200 text-lg italic leading-relaxed">
+    "Righteousness is good. It is the best good.<br>
+    Happiness will come to those who are righteous<br>
+    for the sake of righteousness."
+  </blockquote>
+  <cite class="text-amber-600 text-sm mt-3 block not-italic">
+    — Ashem Vohu, the most sacred Zoroastrian prayer<br>
+    <span class="text-amber-700">Recited by Zoroastrians every day since before 1000 BCE</span>
+  </cite>
+
+  <div class="mt-10 text-amber-800 text-xs space-y-1">
+    <p>Verse translations are interpretive — the Gathas were composed in Old Avestan c.&nbsp;1500&nbsp;BCE and exist in many scholarly renderings.</p>
+    <p class="mt-3">Built by Missy 🦫 · Horry's Nightly Build · 12 March 2026</p>
+  </div>
+</section>
+
+
+<!-- ===================================================================
+     SCRIPTS
+=================================================================== -->
+<script>
+"use strict";
+
+// ──────────────────────────────────────────────
+// DATA
+// ──────────────────────────────────────────────
+
+const AMESHA_SPENTAS = [
+  {
+    name: "Ahura Mazda",
+    transliteration: "Ahurā Mazdā",
+    meaning: "Wise Lord",
+    color: "#FFD700",
+    role: "The supreme, uncreated deity — 'Lord of Wisdom.' He is the source of all that is good, true, and light. Zarathustra encountered Ahura Mazda directly in a series of divine visions and composed the Gathas in his honour. He is not omnipotent by fiat — he chose goodness, and asks humanity to do the same.",
+    element: "Light itself — the uncreated, eternal radiance. All sacred fire is a glimpse of Ahura Mazda on earth.",
+    symbol: "☀️"
+  },
+  {
+    name: "Asha Vahishta",
+    transliteration: "Aṣ̌a Vahišta",
+    meaning: "Best Truth / Righteousness",
+    color: "#FF6B35",
+    role: "The divine principle of cosmic order, truth, and righteousness. Asha is the opposite of Druj (the Lie). Every lie, no matter how small, weakens Asha and strengthens the destructive principle. Fire is Asha's earthly symbol — pure, honest, consuming falsehood.",
+    element: "🔥 Fire — the visible form of Asha in the physical world",
+    symbol: "🔥"
+  },
+  {
+    name: "Vohu Manah",
+    transliteration: "Vohu Manah",
+    meaning: "Good Mind / Good Purpose",
+    color: "#64B5F6",
+    role: "The divine intellect and good conscience — the capacity for right thought and compassionate purpose. Vohu Manah was the first divine being to appear to Zarathustra, leading him to Ahura Mazda. Cattle and all gentle animals are under its care and protection.",
+    element: "🐄 Cattle — gentle, nurturing animals that sustain life through milk, labour, and companionship",
+    symbol: "💭"
+  },
+  {
+    name: "Kshathra Vairya",
+    transliteration: "Xšaθra Vairya",
+    meaning: "Desirable Dominion",
+    color: "#9C7CFF",
+    role: "Divine power used in the service of righteousness — the sovereignty worth having. Not worldly domination but the authority of a just ruler aligned with Asha. The symbol of a righteous warrior-king who protects the weak. Metal is its earthly symbol.",
+    element: "⚔️ Metal — the strength that defends truth and righteousness",
+    symbol: "👑"
+  },
+  {
+    name: "Spenta Armaiti",
+    transliteration: "Spənta Ārmaiti",
+    meaning: "Holy Devotion / Piety",
+    color: "#66BB6A",
+    role: "Devoted religious piety and the humble, loving mind of sincere submission to Ahura Mazda. Spenta Armaiti is a feminine divine being — patient, giving, steadfast. Earth is her domain: she sustains all life from below and asks for nothing in return.",
+    element: "🌍 Earth — the patient, giving ground beneath all living things",
+    symbol: "🌿"
+  },
+  {
+    name: "Haurvatat",
+    transliteration: "Hauruuatāt",
+    meaning: "Wholeness / Perfection",
+    color: "#26C6DA",
+    role: "The principle of health, completeness, and wholeness — in body and in soul. Haurvatat and Ameretat always appear together as a pair, inseparable: wholeness leads to immortality. Water is its element, the source of bodily purity and renewal.",
+    element: "💧 Water — the source of health, cleansing, and physical life",
+    symbol: "🌊"
+  },
+  {
+    name: "Ameretat",
+    transliteration: "Amərətāt",
+    meaning: "Immortality / Deathlessness",
+    color: "#EC407A",
+    role: "Eternal life and everlasting abundance — the greatest gift Ahura Mazda offers the righteous. 'Ameretat' literally means 'without death' in Avestan, the same root that gives us the Persian 'Amordad' (month of immortality). Plants are under its care — life that endlessly renews itself.",
+    element: "🌳 Plants — life that dies and returns, endlessly renewing itself from the earth",
+    symbol: "♾️"
+  }
+];
+
+const TIMELINE_EVENTS = [
+  {
+    yearDisplay: "c. 1500 – 1000 BCE",
+    event: "Zarathustra Receives the Vision",
+    detail: "The prophet, then approximately 30 years old, experiences a divine revelation while drawing water at dawn for a ritual. Vohu Manah (Good Mind) appears and leads him to Ahura Mazda. He composes the Gathas — 17 hymns in Old Avestan that remain among the oldest datable religious poetry in human history, still recited today."
+  },
+  {
+    yearDisplay: "c. 559 – 330 BCE",
+    event: "The Achaemenid Persian Empire",
+    detail: "Cyrus the Great founds the first Persian Empire, practising remarkable religious tolerance. Darius I explicitly invokes Ahura Mazda in the Behistun inscription (c. 519 BCE) — the world's largest ancient inscription, carved into a cliff face in three languages. Zoroastrianism shapes the most powerful empire of the ancient world. Jewish exiles in Babylon are freed by Cyrus, who they call the Lord's anointed."
+  },
+  {
+    yearDisplay: "330 BCE",
+    event: "Alexander Burns Persepolis",
+    detail: "After defeating Darius III, Alexander the Great burns the royal palace of Persepolis. Ancient sources suggest a copy of the complete Avesta was destroyed in this fire. Fragments of sacred knowledge survived in the memory of priests, but some was lost permanently. It took the Sasanian Empire 500 years to reassemble the scattered texts."
+  },
+  {
+    yearDisplay: "224 – 651 CE",
+    event: "The Sasanian Golden Age",
+    detail: "Zoroastrianism is the official state religion of the Sasanian Persian Empire. The Avesta is compiled in its canonical written form for the first time. Magnificent fire temples are built across Persia. Persian science, art, music and philosophy flourish. This is the apex of Zoroastrian civilisation — and the last great Persian empire before Islam."
+  },
+  {
+    yearDisplay: "651 CE",
+    event: "The Arab Conquest of Persia",
+    detail: "Arab Muslim armies defeat the last Sasanian emperor Yazdegerd III. Islam gradually supplants Zoroastrianism over the following centuries through social and economic pressure. Some Zoroastrians convert. Some resist quietly. A small, determined community decides to leave."
+  },
+  {
+    yearDisplay: "c. 936 CE",
+    event: "The Parsis Sail to India",
+    detail: "A group of Zoroastrian refugees departs from Iran's Hormuz coast, carrying their sacred fire. They land in Gujarat, India. The local king Jadi Rana accepted them on three conditions: adopt the Gujarati language, disarm, and let their women dress in the sari. They agreed. They became the Parsis — 'People from Persia' — and brought Zoroastrianism to India, where it thrives to this day."
+  },
+  {
+    yearDisplay: "1883 CE",
+    event: "Nietzsche Borrows Zarathustra",
+    detail: "Friedrich Nietzsche publishes 'Also sprach Zarathustra' (Thus Spoke Zarathustra). He chose Zarathustra as his prophet deliberately: the original Zoroaster first introduced moral dualism into human history — the cosmic battle of good vs. evil. Nietzsche's Zarathustra comes to transcend and undo that very dualism. A profound philosophical inversion of the original prophet's mission."
+  },
+  {
+    yearDisplay: "Today — 2026",
+    event: "The Living Flame",
+    detail: "Approximately 100,000–200,000 Zoroastrians remain worldwide — one of the world's smallest religions and one of its oldest living faiths. The Iranshah sacred fire in Udvada, Gujarat, has burned without interruption for over 1,300 years. The Atash Bahram in Yazd, Iran, is said to have burned continuously since 470 CE — over 1,550 years. The flame endures."
+  }
+];
+
+const FIRE_TEMPLES = [
+  {
+    name: "Iranshah Atash Behram",
+    location: "Udvada, Gujarat, India",
+    grade: "Atash Behram (highest grade)",
+    burning: "~1,300 years without interruption",
+    note: "The holiest Zoroastrian fire in the world. Carried by Parsi refugees from Iran, this flame has never been extinguished since their arrival in India c. 936 CE. The coastal village of Udvada exists primarily to house, tend, and serve this single fire.",
+    icon: "🏛️"
+  },
+  {
+    name: "Atash Behram of Yazd",
+    location: "Yazd, Iran",
+    grade: "Atash Behram (highest grade)",
+    burning: "~1,550 years (since c. 470 CE)",
+    note: "Among the oldest continuously burning sacred fires in the world. Moved multiple times across Iran over the centuries, now housed in a purpose-built fire temple in Yazd. Pilgrims from across the Zoroastrian diaspora travel to stand before this flame.",
+    icon: "🔥"
+  },
+  {
+    name: "Pir-e Sabz (Chak Chak)",
+    location: "Yazd Province, Iran",
+    grade: "Mountain Pilgrimage Shrine",
+    burning: "Site revered since c. 640 CE",
+    note: "High on a cliff-face in the Yazd mountains, a spring weeps from the rock. Tradition says Princess Nikbanu, daughter of the last Sasanian emperor, fled here from Arab armies. When cornered, she prayed to Ahura Mazda and the mountain opened to shelter her. The water drips still — she weeps for her people.",
+    icon: "💧"
+  },
+  {
+    name: "Atash Behram of Navsari",
+    location: "Navsari, Gujarat, India",
+    grade: "Atash Behram (highest grade)",
+    burning: "~1,000+ years",
+    note: "Navsari was the original settlement of the Parsis in India before many moved to Bombay. The city remains a major Zoroastrian religious centre. Consecrating a single Atash Bahram requires gathering 16 types of sacred fire and the prayers of 32 priests in ritual purity over more than a year.",
+    icon: "🏙️"
+  }
+];
+
+const GATHAS_VERSES = [
+  {
+    ref: "Yasna 30.2 — Ahunavaiti Gatha",
+    text: "Now will I speak to those who will listen — of the things which the initiate should bear in mind: the praises and prayer of the Good Mind to the Lord, and the joy which those who obey shall bring to the Wise One.",
+    context: "The opening of the 'Gatha of Choice' — Zarathustra calls his followers to conscious, deliberate alignment with the Good. He distinguishes the initiated from those who merely hear."
+  },
+  {
+    ref: "Yasna 28.1 — Opening of the Gathas",
+    text: "With outspread hands in devotion to Mazda I pray, O Wise One, that I may first of all have your illumination through Asha, and may thereby give comfort to the Soul of the Cattle, who moans in suffering.",
+    context: "The first verse of the first Gatha. Zarathustra opens with outstretched hands — a physical gesture preserved for 3,500 years. The 'Soul of the Cattle' represents all vulnerable, gentle beings who suffer and need protection."
+  },
+  {
+    ref: "Yasna 44.3 — The Questions Hymn",
+    text: "I ask Thee, tell me truly, O Wise Lord — who set the paths of sun and stars? Through whom does the moon wax and wane? Who holds up Earth from below, and keeps the clouds from falling? Who made the waters and the plants?",
+    context: "The 'Questions Hymn' — Zarathustra asks Ahura Mazda about the cosmos in a series of questions. This cosmological curiosity, embedded in devotion, is the seed of Persian astronomy, which would flower into one of the ancient world's greatest scientific traditions."
+  },
+  {
+    ref: "Yasna 43.1 — Ushtavaiti Gatha",
+    text: "Through the best Asha, through the highest Asha, may we catch sight of Thee, may we come close to Thee, may we be in perfect union with Thee, O Wise One.",
+    context: "The mystical aspiration at the heart of Zoroastrian practice — not merely obedience, but union with the divine through truth. This desire for direct contact with Ahura Mazda anticipates the later Sufi tradition's longing for union with the Beloved."
+  },
+  {
+    ref: "Yasna 30.3 — The Two Primal Spirits",
+    text: "Now the two primal Spirits, who revealed themselves in vision as twins, are the Better and the Bad — in thought, in word, and in action. Between these two, let the wise choose rightly.",
+    context: "The most famous verse in the Gathas — the origin of moral dualism in human religious thought. This idea of a cosmic choice between good and evil influenced Plato, the Abrahamic faiths, and eventually the entire Western moral tradition."
+  },
+  {
+    ref: "Yasna 46.2 — The Exile's Lament",
+    text: "To what land shall I flee? Where shall I turn to go? My cattle and my followers are removed from me. I am not able to satisfy the wicked rulers of the land. How shall I satisfy Thee, O Wise One?",
+    context: "Zarathustra's cry of exile — he was driven from his homeland and wandered for years before finding patronage at the court of King Vishtaspa. Even prophets know rejection, abandonment, and the long road through the wilderness."
+  },
+  {
+    ref: "Yasna 51.21 — Vahishtoishti Gatha",
+    text: "Whoever — man or woman — shall give those things which Thou knowest as best, O Wise One: righteousness, good mind, and sovereignty — I will extol them all, and will with reverence cross over the Bridge of the Separator.",
+    context: "Gender equality in the pursuit of spiritual attainment — explicitly stated 3,500 years ago. The 'Bridge of the Separator' (Chinvat Bridge) is the crossing that souls traverse after death, where they face the accounting of their deeds."
+  }
+];
+
+// ──────────────────────────────────────────────
+// AUDIO
+// ──────────────────────────────────────────────
+
+let audioCtx = null, fireGain = null, fireSource = null, audioEnabled = false;
+
+function initAudio() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+  // White noise → bandpass = fire crackle
+  const sr = audioCtx.sampleRate;
+  const buf = audioCtx.createBuffer(1, sr * 4, sr);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+
+  fireSource = audioCtx.createBufferSource();
+  fireSource.buffer = buf;
+  fireSource.loop = true;
+
+  const lpf = audioCtx.createBiquadFilter(); lpf.type = 'lowpass'; lpf.frequency.value = 500;
+  const hpf = audioCtx.createBiquadFilter(); hpf.type = 'highpass'; hpf.frequency.value = 70;
+
+  fireGain = audioCtx.createGain();
+  fireGain.gain.value = 0;
+
+  fireSource.connect(lpf); lpf.connect(hpf); hpf.connect(fireGain); fireGain.connect(audioCtx.destination);
+  fireSource.start();
+}
+
+function toggleAudio() {
+  initAudio();
+  audioEnabled = !audioEnabled;
+  const btn = document.getElementById('audioBtn');
+  if (audioEnabled) {
+    fireGain.gain.setTargetAtTime(0.045, audioCtx.currentTime, 0.6);
+    btn.textContent = '🔊 Sound';
+    btn.classList.replace('text-amber-400', 'text-amber-200');
+  } else {
+    fireGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.4);
+    btn.textContent = '🔇 Sound';
+    btn.classList.replace('text-amber-200', 'text-amber-400');
+  }
+}
+
+function playTone(freq, dur = 0.9) {
+  if (!audioCtx || !audioEnabled) return;
+  const osc = audioCtx.createOscillator();
+  const g   = audioCtx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.value = freq;
+  g.gain.setValueAtTime(0, audioCtx.currentTime);
+  g.gain.linearRampToValueAtTime(0.18, audioCtx.currentTime + 0.06);
+  g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+  osc.connect(g); g.connect(audioCtx.destination);
+  osc.start(); osc.stop(audioCtx.currentTime + dur);
+}
+
+// ──────────────────────────────────────────────
+// FIRE CANVAS
+// ──────────────────────────────────────────────
+
+const canvas = document.getElementById('fireCanvas');
+const ctx2d  = canvas.getContext('2d');
+let particles = [];
+let flameBoost = 1;
+let mouseInfluence = 0; // -1 to 1
+
+function resizeCanvas() {
+  const w = Math.min(window.innerWidth - 24, 380);
+  canvas.width  = w;
+  canvas.height = Math.round(w * 0.88);
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+canvas.addEventListener('mousemove', e => {
+  const r = canvas.getBoundingClientRect();
+  mouseInfluence = ((e.clientX - r.left) - canvas.width / 2) / (canvas.width / 2);
+});
+canvas.addEventListener('touchmove', e => {
+  const r = canvas.getBoundingClientRect();
+  mouseInfluence = ((e.touches[0].clientX - r.left) - canvas.width / 2) / (canvas.width / 2);
+}, { passive: true });
+canvas.addEventListener('mouseleave', () => { mouseInfluence = 0; });
+
+function spawnParticle() {
+  const cx = canvas.width / 2;
+  const spread = 28 + flameBoost * 18;
+  const spd    = 2.5 + flameBoost * 2.5;
+  return {
+    x:   cx + (Math.random() - 0.5) * spread,
+    y:   canvas.height - 8,
+    vx:  (Math.random() - 0.5) * 1.4 + mouseInfluence * 1.2,
+    vy:  -(Math.random() * spd + 2.5),
+    sz:  Math.random() * 20 + 8,
+    life: 1,
+    decay: Math.random() * 0.016 + 0.009,
+    wobble: Math.random() * Math.PI * 2
+  };
+}
+
+function drawFire(ts) {
+  ctx2d.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Base ember glow
+  const bg = ctx2d.createRadialGradient(canvas.width/2, canvas.height, 2, canvas.width/2, canvas.height - 4, 55);
+  bg.addColorStop(0, 'rgba(255,130,0,0.55)');
+  bg.addColorStop(0.55, 'rgba(200,50,0,0.2)');
+  bg.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx2d.fillStyle = bg;
+  ctx2d.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Spawn
+  const rate = Math.round(4 + flameBoost * 5);
+  for (let i = 0; i < rate; i++) {
+    if (particles.length < 200) particles.push(spawnParticle());
+  }
+
+  const t = ts * 0.001;
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x  += p.vx + Math.sin(t * 2.3 + p.wobble) * 0.5;
+    p.y  += p.vy;
+    p.vy -= 0.07;
+    p.life  -= p.decay;
+    p.sz    *= 0.983;
+
+    if (p.life <= 0 || p.sz < 0.5) { particles.splice(i, 1); continue; }
+
+    const age = 1 - p.life; // 0=fresh, 1=old
+    let r, g, b;
+    if (age < 0.35) {
+      // fresh: deep red-orange
+      r = 190 + age * 3.57 * 65;
+      g = 25  + age * 3.57 * 115;
+      b = 0;
+    } else {
+      // old: orange → yellow-white
+      const t2 = (age - 0.35) / 0.65;
+      r = 255;
+      g = 140 + t2 * 115;
+      b = t2 * 200;
+    }
+
+    ctx2d.save();
+    ctx2d.globalAlpha = p.life * 0.78;
+    ctx2d.globalCompositeOperation = 'screen';
+
+    const gr = ctx2d.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.sz);
+    gr.addColorStop(0,   `rgba(${~~r},${~~g},${~~b},1)`);
+    gr.addColorStop(0.45,`rgba(${~~(r*.55)},${~~(g*.35)},0,0.5)`);
+    gr.addColorStop(1,   'rgba(0,0,0,0)');
+    ctx2d.fillStyle = gr;
+    ctx2d.beginPath();
+    ctx2d.arc(p.x, p.y, p.sz, 0, Math.PI * 2);
+    ctx2d.fill();
+    ctx2d.restore();
+  }
+
+  // Decay boost
+  if (flameBoost > 1) flameBoost = Math.max(1, flameBoost - 0.025);
+
+  requestAnimationFrame(drawFire);
+}
+requestAnimationFrame(drawFire);
+
+// ──────────────────────────────────────────────
+// VERSE REVEAL
+// ──────────────────────────────────────────────
+
+let verseIdx = 0;
+
+function revealVerse() {
+  const verse = GATHAS_VERSES[verseIdx % GATHAS_VERSES.length];
+  verseIdx++;
+
+  // Flash
+  const fl = document.getElementById('flashEl');
+  fl.style.transition = 'none';
+  fl.style.opacity = '0.55';
+  requestAnimationFrame(() => {
+    fl.style.transition = 'opacity 1.6s ease';
+    fl.style.opacity = '0';
+  });
+
+  // Boost fire
+  flameBoost = 4;
+  playTone(196 + Math.random() * 130, 1.4);
+
+  // Populate panel
+  document.getElementById('verseRef').textContent  = verse.ref;
+  document.getElementById('verseText').textContent = '\u201C' + verse.text + '\u201D';
+  document.getElementById('verseContext').textContent = verse.context;
+
+  const panel = document.getElementById('versePanel');
+  panel.classList.remove('visible');
+  void panel.offsetHeight; // reflow
+  panel.classList.add('visible');
+}
+
+// ──────────────────────────────────────────────
+// AMESHA SPENTAS
+// ──────────────────────────────────────────────
+
+function hexRgb(hex) {
+  return [
+    parseInt(hex.slice(1,3),16),
+    parseInt(hex.slice(3,5),16),
+    parseInt(hex.slice(5,7),16)
+  ].join(',');
+}
+
+function renderSpentas() {
+  document.getElementById('spentaGrid').innerHTML = AMESHA_SPENTAS.map((s, i) => `
+    <button
+      class="spenta-card rounded-xl p-3 text-left focus:outline-none focus:ring-1"
+      style="background: rgba(${hexRgb(s.color)},0.07); border-color: rgba(${hexRgb(s.color)},0.28);"
+      onclick="showSpenta(${i})"
+      ontouchend="event.preventDefault(); event.stopPropagation(); showSpenta(${i});"
+      aria-label="Explore ${s.name} — ${s.meaning}"
+      role="listitem">
+      <div class="text-2xl mb-1.5" aria-hidden="true">${s.symbol}</div>
+      <div class="heading text-sm font-semibold leading-tight mb-0.5" style="color:${s.color}">${s.name}</div>
+      <div class="text-xs text-amber-700 leading-snug">${s.meaning}</div>
+    </button>
+  `).join('');
+}
+
+function showSpenta(i) {
+  const s = AMESHA_SPENTAS[i];
+  document.getElementById('sdDot').style.background = s.color;
+  document.getElementById('sdName').textContent = s.name;
+  document.getElementById('sdName').style.color = s.color;
+  document.getElementById('sdTranslit').textContent = s.transliteration;
+  document.getElementById('sdMeaning').textContent  = s.meaning;
+  document.getElementById('sdRole').textContent     = s.role;
+  document.getElementById('sdElement').textContent  = s.element;
+
+  const det = document.getElementById('spentaDetail');
+  det.style.borderColor = s.color + '55';
+  det.style.display = 'block';
+  requestAnimationFrame(() => det.classList.add('visible'));
+
+  const TONES = [392, 330, 294, 466, 349, 370, 415];
+  playTone(TONES[i], 1.1);
+  setTimeout(() => det.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 80);
+}
+
+function closeSpenta() {
+  const det = document.getElementById('spentaDetail');
+  det.classList.remove('visible');
+  setTimeout(() => { det.style.display = 'none'; }, 300);
+}
+
+// ──────────────────────────────────────────────
+// TIMELINE
+// ──────────────────────────────────────────────
+
+function renderDots() {
+  const row = document.getElementById('dotsRow');
+  row.innerHTML = TIMELINE_EVENTS.map((_, i) => `
+    <div class="w-2 h-2 rounded-full transition-colors duration-300"
+         id="dot${i}"
+         style="background: rgba(255,140,0,0.25);"></div>
+  `).join('');
+}
+
+function updateTimeline(val) {
+  const i = parseInt(val);
+  const ev = TIMELINE_EVENTS[i];
+  if (!ev) return;
+
+  document.getElementById('tlYear').textContent  = ev.yearDisplay;
+  document.getElementById('tlEvent').textContent = ev.event;
+  document.getElementById('tlDetail').textContent = ev.detail;
+
+  // Update dots
+  TIMELINE_EVENTS.forEach((_, j) => {
+    const d = document.getElementById('dot' + j);
+    if (!d) return;
+    d.style.background = j <= i ? '#FF8C00' : 'rgba(255,140,0,0.2)';
+    d.style.boxShadow  = j === i ? '0 0 8px rgba(255,140,0,0.8)' : 'none';
+    d.style.transform  = j === i ? 'scale(1.4)' : 'scale(1)';
+  });
+
+  flameBoost = Math.max(flameBoost, 1.6);
+  playTone(260 + i * 18, 0.45);
+}
+
+// ──────────────────────────────────────────────
+// FIRE TEMPLES
+// ──────────────────────────────────────────────
+
+function renderTemples() {
+  document.getElementById('templeGrid').innerHTML = FIRE_TEMPLES.map(t => `
+    <div class="temple-card rounded-xl p-5">
+      <div class="text-3xl mb-2" aria-hidden="true">${t.icon}</div>
+      <div class="heading text-amber-300 font-semibold mb-1 leading-snug">${t.name}</div>
+      <div class="text-amber-600 text-xs mb-0.5">📍 ${t.location}</div>
+      <div class="text-amber-700 text-xs mb-3">
+        Grade: <span class="text-amber-500">${t.grade}</span><br>
+        Burning: <span class="text-amber-500">${t.burning}</span>
+      </div>
+      <p class="text-amber-200 text-sm leading-relaxed">${t.note}</p>
+    </div>
+  `).join('');
+}
+
+// ──────────────────────────────────────────────
+// INIT
+// ──────────────────────────────────────────────
+
+renderSpentas();
+renderTemples();
+renderDots();
+updateTimeline(0);
+</script>
+
+</body>
+</html>
